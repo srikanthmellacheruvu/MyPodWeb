@@ -213,9 +213,12 @@ function goSpace(d){SPACE=(SPACE+d+NSP)%NSP;applySpace()}
 const RM=matchMedia('(prefers-reduced-motion: reduce)').matches;
 function dockRect(id){const i=document.querySelector(`#dock .icon[data-app="${id}"]`)||document.querySelector('#dock');return i.getBoundingClientRect()}
 function toDock(w,id){const r=w.getBoundingClientRect(),d=dockRect(id);return `translate(${d.left+d.width/2-(r.left+r.width/2)}px,${d.top+d.height/2-(r.top+r.height/2)}px) scale(${Math.max(.05,d.width/r.width)},${Math.max(.05,d.height/r.height)})`}
-function zoomIn(w,id){if(RM)return;w.animate([{transform:toDock(w,id),opacity:.2,borderRadius:'30px'},{transform:'none',opacity:1}],{duration:320,easing:'cubic-bezier(.2,.9,.3,1.05)'})}
-function genieOut(w,id,done){if(RM)return done();const a=w.animate([{transform:'none',opacity:1},{transform:toDock(w,id)+' skewX(4deg)',opacity:.3,borderRadius:'30px'}],{duration:380,easing:'cubic-bezier(.5,0,.75,0)'});a.onfinish=done}
-function shrink(w,done){if(RM)return done();const a=w.animate([{transform:'none',opacity:1},{transform:'scale(.82)',opacity:0}],{duration:180,easing:'ease-in'});a.onfinish=done}
+function zoomIn(w,id){if(RM||!w.animate)return;w.animate([{transform:toDock(w,id),opacity:.2,borderRadius:'30px'},{transform:'none',opacity:1}],{duration:320,easing:'cubic-bezier(.2,.9,.3,1.05)'})}
+function genieOut(w,id,done){if(RM||!w.animate)return done();const r=w.getBoundingClientRect(),d=dockRect(id);w.style.transformOrigin=`${d.left+d.width/2-r.left}px ${r.height}px`;
+ const dx=d.left+d.width/2-(r.left+r.width/2)*0,dy=d.top-r.bottom,sy=Math.max(.04,d.height/r.height),sx=Math.max(.04,d.width/r.width);
+ const a=w.animate([{transform:'none',opacity:1,clipPath:'polygon(0 0,100% 0,100% 100%,0 100%)'},{offset:.45,transform:`scale(.9,.95) translateY(${dy*.15}px)`,opacity:1,clipPath:'polygon(0 0,100% 0,72% 100%,28% 100%)'},{transform:`translateY(${d.top+d.height/2-r.bottom}px) scale(${sx},${sy})`,opacity:.4,clipPath:'polygon(30% 0,70% 0,55% 100%,45% 100%)'}],{duration:520,easing:'cubic-bezier(.55,0,.6,1)'});
+ a.onfinish=()=>{w.style.transformOrigin='';done()}}
+function shrink(w,done){if(RM||!w.animate)return done();const a=w.animate([{transform:'none',opacity:1},{transform:'scale(.82)',opacity:0}],{duration:180,easing:'ease-in'});a.onfinish=done}
 const _open=open;open=function(id){const ex=wins[id],wasHidden=ex&&ex.style.display=='none';_open(id);const w=wins[id];if(!w)return;
  if(!ex){w.dataset.space=SPACE;SND.open();zoomIn(w,id);
   const r=w.querySelector('.l-r'),y=w.querySelector('.l-y'),rc=r.onclick,yc=y.onclick;
@@ -320,7 +323,7 @@ function closeLP(){const l=$('#launchpad');l.classList.remove('vis');setTimeout(
 $('#launchpad').onclick=e=>{if(e.target.id=='launchpad'||e.target.id=='lpgrid')closeLP()};
 $('#lpsearch').oninput=e=>renderLP(e.target.value);$('#lpbtn').onclick=toggleLP;
 // menus
-const MENUS={apple:[['About MacPad',()=>alertWin('MacPad 1.0','Mac-style desktop for iPad. All 4 phases.')],'-',['Lock Screen  ⌃⌘Q',()=>lock()],['Mission Control',()=>missionControl()],['Spotlight  ⌘K',()=>spotlight()],'-',['Next Desktop  ⌃→',()=>goSpace(1)],['Previous Desktop  ⌃←',()=>goSpace(-1)],'-',['Change Wallpaper…',()=>open('settings')],['Launchpad',openLP]],
+const MENUS={apple:[['About MacPad',()=>alertWin('MacPad 1.1','Build 8 (genie). Mac-style desktop for iPad.')],'-',['Lock Screen  ⌃⌘Q',()=>lock()],['Mission Control',()=>missionControl()],['Spotlight  ⌘K',()=>spotlight()],'-',['Next Desktop  ⌃→',()=>goSpace(1)],['Previous Desktop  ⌃←',()=>goSpace(-1)],'-',['Change Wallpaper…',()=>open('settings')],['Launchpad',openLP]],
  file:[['New Note',()=>open('notes')],['Close Window',()=>{const w=[...document.querySelectorAll('.win')].sort((a,b)=>b.style.zIndex-a.style.zIndex)[0];w&&w.querySelector('.l-r').click()}]],
  window:[['Tile Left',()=>tileTop('L')],['Tile Right',()=>tileTop('R')],['Fill',()=>tileTop('F')],['Center',()=>tileTop('C')],'-',['Minimize All',()=>document.querySelectorAll('.win').forEach(w=>w.style.display='none')]],
  help:[['Drag title bar to move. Drag to screen edge to tile.',()=>{}],['Tap green button for tiling.',()=>{}]]};
@@ -338,7 +341,7 @@ navigator.getBattery&&navigator.getBattery().then(b=>$('#batt').textContent='�
 widgets();applySpace();
 $('#mcbtn').onclick=missionControl;$('#spbtn').onclick=spotlight;$('#spind').onclick=()=>goSpace(1);
 const sb=$('#sndbtn');const ss=()=>sb.textContent=localStorage.getItem('mp_mute')=='1'?'🔇':'🔊';ss();sb.onclick=()=>{localStorage.setItem('mp_mute',localStorage.getItem('mp_mute')=='1'?'0':'1');ss()};
-if('serviceWorker' in navigator&&location.protocol=='https:'&&!location.hostname.endsWith('claude.ai'))navigator.serviceWorker.register('sw.js').catch(()=>{});
+if('serviceWorker' in navigator&&location.protocol=='https:'&&!location.hostname.endsWith('claude.ai')){navigator.serviceWorker.register('sw.js',{updateViaCache:'none'}).then(r=>{r.update();document.addEventListener('visibilitychange',()=>document.visibilityState=='visible'&&r.update())}).catch(()=>{});let rl=0;navigator.serviceWorker.addEventListener('controllerchange',()=>{if(!rl&&navigator.serviceWorker.controller){rl=1;location.reload()}})}
 if(localStorage.getItem('mp_dock'))setDock(localStorage.getItem('mp_dock'));
 open('finder');
 </script>
