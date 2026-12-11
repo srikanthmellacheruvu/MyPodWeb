@@ -86,7 +86,7 @@ textarea.note{width:100%;height:100%;border:0;background:#fffbe0;padding:10px;fo
 </div>
 <div id="desktop"></div>
 <div id="tileprev"></div>
-<div id="build" style="position:fixed;right:10px;bottom:calc(6px + env(safe-area-inset-bottom));font-size:11px;opacity:.75;text-shadow:0 1px 2px #000;z-index:41;pointer-events:none">MacPad build 11</div>
+<div id="build" style="position:fixed;right:10px;bottom:calc(6px + env(safe-area-inset-bottom));font-size:11px;opacity:.75;text-shadow:0 1px 2px #000;z-index:41;pointer-events:none">MacPad build 12</div>
 <div id="dock"></div>
 <div id="launchpad"><input id="lpsearch" placeholder="Search"><div id="lpgrid"></div></div>
 <script>
@@ -215,18 +215,67 @@ function goSpace(d){SPACE=(SPACE+d+NSP)%NSP;applySpace()}
 let RM=localStorage.getItem('mp_motion')=='off';const SLOW=()=>localStorage.getItem('mp_slow')=='1'?3:1;
 function dockRect(id){const i=document.querySelector(`#dock .icon[data-app="${id}"]`)||document.querySelector('#dock');return i.getBoundingClientRect()}
 function toDock(w,id){const r=w.getBoundingClientRect(),d=dockRect(id);return `translate(${d.left+d.width/2-(r.left+r.width/2)}px,${d.top+d.height/2-(r.top+r.height/2)}px) scale(${Math.max(.05,d.width/r.width)},${Math.max(.05,d.height/r.height)})`}
-// Genie with plain CSS transitions (no Web Animations API), works in iPad Safari standalone
-const GD=()=>(localStorage.getItem('mp_slow')=='1'?1500:550);
-function gset(w,on){const T=GD();w.style.webkitTransition=w.style.transition=on?`transform ${T}ms cubic-bezier(.55,0,.4,1),opacity ${T}ms ease,clip-path ${T}ms ease,-webkit-clip-path ${T}ms ease`:'none'}
-function gshape(w,id){const r=w.getBoundingClientRect(),d=dockRect(id);const ox=d.left+d.width/2-r.left,oy=r.height;w.style.transformOrigin=`${ox}px ${oy}px`;
- const ty=d.top+d.height/2-r.bottom,sx=Math.max(.04,d.width/r.width),sy=Math.max(.04,d.height/r.height);
- const px=ox/r.width*100;return{t:`translateY(${ty}px) scale(${sx},${sy})`,c:`polygon(${px-8}% 0%,${px+8}% 0%,${px+2}% 100%,${px-2}% 100%)`}}
-const FULL='polygon(0% 0%,100% 0%,100% 100%,0% 100%)';
-function gapply(w,t,c,o){w.style.webkitTransform=w.style.transform=t;w.style.webkitClipPath=w.style.clipPath=c;w.style.opacity=o}
-function zoomIn(w,id){if(RM)return;try{const g=gshape(w,id);gset(w,false);gapply(w,g.t,g.c,'.3');void w.offsetWidth;
- requestAnimationFrame(()=>{gset(w,true);gapply(w,'none',FULL,'1');setTimeout(()=>{gset(w,false);gapply(w,'','','');w.style.transformOrigin=''},GD()+50)})}catch(e){gapply(w,'','','')}}
-function genieOut(w,id,done){if(RM)return done();try{const g=gshape(w,id);gset(w,false);gapply(w,'none',FULL,'1');void w.offsetWidth;
- requestAnimationFrame(()=>{gset(w,true);gapply(w,g.t,g.c,'.2')});setTimeout(()=>{gset(w,false);gapply(w,'','','');w.style.transformOrigin='';done()},GD()+30)}catch(e){done()}}
+// ===== Genie (build 12): the window is sliced into horizontal strips; each strip is squeezed and moved
+// along a curved funnel into the Dock icon. Bottom pinches first, then the body is sucked down. Open = reverse.
+const GD=()=>(localStorage.getItem('mp_slow')=='1'?1800:600);const NS=48;
+const ease=x=>x<.5?2*x*x:1-(-2*x+2)**2/2,easeIn=x=>x*x*x*(x*(6*x-15)+10);
+function genieBuild(w,id){const r=w.getBoundingClientRect(),d=dockRect(id),H=r.height,ov=document.createElement('div');
+ ov.style.cssText='position:fixed;left:0;top:0;width:0;height:0;z-index:57;pointer-events:none';
+ const src=w.querySelectorAll('textarea,input,canvas');const strips=[];
+ for(let i=0;i<NS;i++){const c=w.cloneNode(true);c.removeAttribute('data-app');c.classList.remove('anim');
+  c.querySelectorAll('iframe').forEach(f=>f.replaceWith(Object.assign(document.createElement('div'),{style:'flex:1;background:#fff'})));
+  const cs=c.querySelectorAll('textarea,input,canvas');cs.forEach((e,k)=>{const o=src[k];if(!o)return;if(e.tagName=='CANVAS'){e.width=o.width;e.height=o.height;try{e.getContext('2d').drawImage(o,0,0)}catch{}}else if(e.type=='checkbox')e.checked=o.checked;else e.value=o.value});
+  const y0=i/NS*H,y1=(i+1)/NS*H;
+  Object.assign(c.style,{position:'fixed',left:r.left+'px',top:r.top+'px',width:r.width+'px',height:H+'px',margin:0,zIndex:'auto',display:'flex',visibility:'visible',animation:'none',transition:'none',
+   transformOrigin:`0 ${y0}px`,clipPath:`inset(${y0}px 0 ${H-y1-.6}px 0)`,webkitClipPath:`inset(${y0}px 0 ${H-y1-.6}px 0)`,boxShadow:'none',willChange:'transform'});
+  ov.appendChild(c);strips.push({c,y0,y1})}
+ document.body.appendChild(ov);return{ov,strips,r,d,H}}
+function genieFrame(g,t){const{r,d,H,strips}=g,Y0=r.top,Yd=d.top,Ye=d.top+d.height,D=Ye-Y0;
+ const c=ease(Math.min(1,t/.45)),sl=easeIn(Math.max(0,(t-.15)/.85));
+ const env=Y=>{const u=Math.min(1,Math.max(0,(Y-Y0)/Math.max(1,Yd-Y0)));return c*(1-Math.cos(Math.PI*u))/2};
+ const Lx=Y=>r.left+(d.left-r.left)*env(Y),Rx=Y=>r.right+(d.right-r.right)*env(Y);
+ for(const s of strips){const a=Math.min(Ye,Y0+s.y0+sl*D),b=Math.min(Ye,Y0+s.y1+sl*D),h=b-a,sh=s.y1-s.y0;
+  if(h<.05){s.c.style.visibility='hidden';continue}s.c.style.visibility='visible';
+  const La=Lx(a),Lb=Lx(b),W=((Rx(a)-La)+(Rx(b)-Lb))/2;
+  // affine per strip: left edge follows the curve exactly (shear), width = mean of top and bottom widths
+  s.c.style.transform=`translate(${La-r.left}px,${a-(Y0+s.y0)}px) matrix(${W/r.width},0,${(Lb-La)/sh},${(h+.6)/sh},0,0)`}}
+// Snapshot the window as an image (SVG foreignObject), then draw it row by row on a canvas so the edges curve smoothly.
+function genieSnap(w){return new Promise((res,rej)=>{try{const r=w.getBoundingClientRect(),W=Math.round(r.width),H=Math.round(r.height),dp=Math.min(2,devicePixelRatio||1);
+ const c=w.cloneNode(true);c.querySelectorAll('.tilemenu').forEach(e=>e.remove());
+ const so=w.querySelectorAll('textarea,input,canvas'),sc=c.querySelectorAll('textarea,input,canvas');
+ sc.forEach((e,k)=>{const o=so[k];if(!o)return;if(e.tagName=='CANVAS'){const im=document.createElement('img');try{im.src=o.toDataURL()}catch{}im.style.cssText=o.style.cssText+';width:'+o.clientWidth+'px;height:'+o.clientHeight+'px';e.replaceWith(im)}else if(e.tagName=='TEXTAREA')e.textContent=o.value;else if(e.type=='checkbox'){if(o.checked)e.setAttribute('checked','')}else e.setAttribute('value',o.value)});
+ c.querySelectorAll('iframe,audio,video,script').forEach(f=>f.replaceWith(Object.assign(document.createElement('div'),{style:'flex:1;background:#fff;height:40px'})));
+ Object.assign(c.style,{position:'relative',left:'0',top:'0',margin:'0',width:W+'px',height:H+'px',transform:'none',visibility:'visible',display:'flex',clipPath:'none',opacity:'1'});
+ const wrap=document.createElement('div');wrap.setAttribute('xmlns','http://www.w3.org/1999/xhtml');const st=document.createElement('style');st.textContent=document.querySelector('style').textContent;wrap.appendChild(st);wrap.appendChild(c);
+ const html=new XMLSerializer().serializeToString(wrap);
+ const svg=`<svg xmlns="http://www.w3.org/2000/svg" width="${W*dp}" height="${H*dp}" viewBox="0 0 ${W} ${H}"><foreignObject x="0" y="0" width="${W}" height="${H}">${html}</foreignObject></svg>`;
+ const img=new Image();const to=setTimeout(()=>rej('timeout'),400);img.onload=()=>{clearTimeout(to);res(img)};img.onerror=e=>{clearTimeout(to);rej(e)};
+ img.src='data:image/svg+xml;charset=utf-8,'+encodeURIComponent(svg)}catch(e){rej(e)}})}
+function genieCanvasFrame(g,t){const{cx,img,r,d,cw,ch}=g,Y0=r.top,Yd=d.top,Ye=d.top+d.height,D=Ye-Y0,H=r.height;
+ const c=ease(Math.min(1,t/.45)),sl=easeIn(Math.max(0,(t-.15)/.85));
+ const env=Y=>{const u=Math.min(1,Math.max(0,(Y-Y0)/Math.max(1,Yd-Y0)));return c*(1-Math.cos(Math.PI*u))/2};
+ cx.clearRect(0,0,cw,ch);const iw=img.naturalWidth||img.width,ih=img.naturalHeight||img.height,ky=ih/H,step=2;
+ for(let y=0;y<H;y+=step){const y1=Math.min(H,y+step),a=Math.min(Ye,Y0+y+sl*D),b=Math.min(Ye,Y0+y1+sl*D);if(b-a<.02)continue;
+  const m=(a+b)/2,f=env(m),L=r.left+(d.left-r.left)*f,R=r.right+(d.right-r.right)*f;
+  cx.drawImage(img,0,y*ky,iw,(y1-y)*ky,L,a,R-L,b-a+.5)}}
+async function genieRun(w,id,from,to,done){if(RM)return done&&done();
+ const T=GD();let img=null;w.style.visibility='hidden';
+ try{img=await genieSnap(w)}catch(e){img=null}
+ if(img){const cv=document.createElement('canvas'),dp=Math.min(2,devicePixelRatio||1),cw=innerWidth,ch=innerHeight;cv.width=cw*dp;cv.height=ch*dp;
+  cv.style.cssText=`position:fixed;left:0;top:0;width:${cw}px;height:${ch}px;z-index:57;pointer-events:none`;const cx=cv.getContext('2d');cx.scale(dp,dp);
+  document.body.appendChild(cv);const g={cx,img,r:w.getBoundingClientRect(),d:dockRect(id),cw,ch};
+  // getBoundingClientRect on a hidden element still gives its box
+  genieCanvasFrame(g,from);const st=performance.now();
+  const step=now=>{const k=Math.min(1,(now-st)/T),t=from+(to-from)*k;genieCanvasFrame(g,t);if(k<1)requestAnimationFrame(step);else{cv.remove();w.style.visibility='';done&&done()}};
+  requestAnimationFrame(step);return}
+ // fallback: DOM strips
+ let g;try{g=genieBuild(w,id)}catch(e){w.style.visibility='';return done&&done()}
+ const st=performance.now();genieFrame(g,from);
+ const step=now=>{const k=Math.min(1,(now-st)/T),t=from+(to-from)*k;genieFrame(g,t);if(k<1)requestAnimationFrame(step);else{g.ov.remove();w.style.visibility='';done&&done()}};
+ requestAnimationFrame(step)}
+function zoomIn(w,id){genieRun(w,id,1,0)}
+function genieOut(w,id,done){genieRun(w,id,0,1,done)}
+window.__genie={genieBuild,genieFrame,genieSnap,genieCanvasFrame};
 const _open=open;open=function(id){const ex=wins[id],wasHidden=ex&&ex.style.display=='none';_open(id);const w=wins[id];if(!w)return;
  if(!ex){w.dataset.space=SPACE;SND.open();zoomIn(w,id);
   const r=w.querySelector('.l-r'),y=w.querySelector('.l-y'),rc=r.onclick,yc=y.onclick;
@@ -331,7 +380,7 @@ function closeLP(){const l=$('#launchpad');l.classList.remove('vis');setTimeout(
 $('#launchpad').onclick=e=>{if(e.target.id=='launchpad'||e.target.id=='lpgrid')closeLP()};
 $('#lpsearch').oninput=e=>renderLP(e.target.value);$('#lpbtn').onclick=toggleLP;
 // menus
-const MENUS={apple:[['About MacPad',()=>alertWin('MacPad 1.1','Build 11. Mac-style desktop for iPad.')],'-',['Lock Screen  ⌃⌘Q',()=>lock()],['Mission Control',()=>missionControl()],['Spotlight  ⌘K',()=>spotlight()],'-',['Next Desktop  ⌃→',()=>goSpace(1)],['Previous Desktop  ⌃←',()=>goSpace(-1)],'-',['Change Wallpaper…',()=>open('settings')],['Launchpad',openLP]],
+const MENUS={apple:[['About MacPad',()=>alertWin('MacPad 1.1','Build 12. Mac-style desktop for iPad.')],'-',['Lock Screen  ⌃⌘Q',()=>lock()],['Mission Control',()=>missionControl()],['Spotlight  ⌘K',()=>spotlight()],'-',['Next Desktop  ⌃→',()=>goSpace(1)],['Previous Desktop  ⌃←',()=>goSpace(-1)],'-',['Change Wallpaper…',()=>open('settings')],['Launchpad',openLP]],
  file:[['New Note',()=>open('notes')],['Close Window',()=>{const w=[...document.querySelectorAll('.win')].sort((a,b)=>b.style.zIndex-a.style.zIndex)[0];w&&w.querySelector('.l-r').click()}]],
  window:[['Tile Left',()=>tileTop('L')],['Tile Right',()=>tileTop('R')],['Fill',()=>tileTop('F')],['Center',()=>tileTop('C')],'-',['Minimize All',()=>document.querySelectorAll('.win').forEach(w=>w.style.display='none')]],
  help:[['Drag title bar to move. Drag to screen edge to tile.',()=>{}],['Tap green button for tiling.',()=>{}]]};
