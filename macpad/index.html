@@ -50,7 +50,7 @@ body{background:linear-gradient(135deg,#0b1d51 0%,#5b2a86 40%,#e0457b 70%,#f7a35
 #launchpad.show{display:flex}
 #launchpad.vis{opacity:1}
 #lpgrid{transition:transform .25s ease-out;transform:scale(1.12)}#launchpad.vis #lpgrid{transform:none}
-@media (prefers-reduced-motion:reduce){#lpgrid{transition:none}}
+
 #lpsearch{width:260px;padding:7px 12px;border-radius:8px;border:1px solid rgba(255,255,255,.3);background:rgba(255,255,255,.15);color:#fff;font-size:14px;outline:none;-webkit-user-select:text;user-select:text}
 #lpsearch::placeholder{color:rgba(255,255,255,.6)}
 #lpgrid{display:grid;grid-template-columns:repeat(6,110px);gap:30px 20px;margin-top:50px}
@@ -151,8 +151,8 @@ repl('terminal',{w:600,h:380,pad:0,html:()=>`<div class="term" style="background
    if(!c)return;(C[c]||(()=>out('zsh: command not found: '+c)))()};
   out('Last login: '+new Date().toDateString()+'\nType "help" for commands.');prompt();w.addEventListener('click',()=>{const i=T.querySelector('input');i&&i.focus()})}});
 // Settings
-repl('settings',{html:()=>`<h3>Wallpaper</h3><div style="display:flex;gap:10px;margin-top:10px;flex-wrap:wrap">${WALLS.map((g,i)=>`<div data-w="${i}" style="width:70px;height:46px;border-radius:8px;background:${g};border:2px solid #fff;box-shadow:0 1px 4px #0005"></div>`).join('')}</div><h3 style="margin-top:18px">Dock size</h3><input type="range" class="ds" min="40" max="80" value="${localStorage.getItem('mp_dock')||56}" style="width:240px"><h3 style="margin-top:18px">Storage</h3><p>${Object.keys(FS.d).length} items in Finder, ${NOTES.get().length} notes.</p><button class="btn rs" style="background:#ff3b30;margin-top:8px">Reset all MacPad data</button><span class="rsc"></span>`,
- init:w=>{w.querySelectorAll('[data-w]').forEach(e=>e.onclick=()=>setWall(+e.dataset.w));w.querySelector('.ds').oninput=e=>setDock(e.target.value);
+repl('settings',{html:()=>`<h3>Wallpaper</h3><div style="display:flex;gap:10px;margin-top:10px;flex-wrap:wrap">${WALLS.map((g,i)=>`<div data-w="${i}" style="width:70px;height:46px;border-radius:8px;background:${g};border:2px solid #fff;box-shadow:0 1px 4px #0005"></div>`).join('')}</div><h3 style="margin-top:18px">Dock size</h3><input type="range" class="ds" min="40" max="80" value="${localStorage.getItem('mp_dock')||56}" style="width:240px"><h3 style="margin-top:18px">Animations</h3><label style="display:block;padding:6px 0"><input type="checkbox" class="mo" ${localStorage.getItem('mp_motion')=='off'?'':'checked'}> Window animations (genie)</label><label style="display:block;padding:6px 0"><input type="checkbox" class="sl" ${localStorage.getItem('mp_slow')=='1'?'checked':''}> Slow motion (to see the genie clearly)</label><h3 style="margin-top:18px">Storage</h3><p>${Object.keys(FS.d).length} items in Finder, ${NOTES.get().length} notes.</p><button class="btn rs" style="background:#ff3b30;margin-top:8px">Reset all MacPad data</button><span class="rsc"></span>`,
+ init:w=>{w.querySelectorAll('[data-w]').forEach(e=>e.onclick=()=>setWall(+e.dataset.w));w.querySelector('.ds').oninput=e=>setDock(e.target.value);w.querySelector('.mo').onchange=e=>{localStorage.setItem('mp_motion',e.target.checked?'on':'off');RM=!e.target.checked};w.querySelector('.sl').onchange=e=>localStorage.setItem('mp_slow',e.target.checked?'1':'0');
   w.querySelector('.rs').onclick=e=>{const c=w.querySelector('.rsc');if(c.textContent){Object.keys(localStorage).filter(k=>k.startsWith('mp_')).forEach(k=>localStorage.removeItem(k));location.reload()}else c.textContent=' Tap again to confirm'}}});
 function setDock(v){document.querySelectorAll('#dock .icon').forEach(i=>{i.style.width=i.style.height=v+'px';i.style.fontSize=v*.57+'px'});localStorage.setItem('mp_dock',v)}
 // Calendar with local events + .ics import
@@ -210,15 +210,16 @@ function applySpace(){Object.values(wins).forEach(w=>{const s=+(w.dataset.space|
 function goSpace(d){SPACE=(SPACE+d+NSP)%NSP;applySpace()}
 // patch open/close for sounds + space tagging
 // Motion: open zooms out of its Dock icon, close shrinks away, minimize genies into the Dock, restore comes back out
-const RM=matchMedia('(prefers-reduced-motion: reduce)').matches;
+// Animations always run unless turned off in MacPad Settings (iPad's Reduce Motion used to switch them off silently)
+let RM=localStorage.getItem('mp_motion')=='off';const SLOW=()=>localStorage.getItem('mp_slow')=='1'?3:1;
 function dockRect(id){const i=document.querySelector(`#dock .icon[data-app="${id}"]`)||document.querySelector('#dock');return i.getBoundingClientRect()}
 function toDock(w,id){const r=w.getBoundingClientRect(),d=dockRect(id);return `translate(${d.left+d.width/2-(r.left+r.width/2)}px,${d.top+d.height/2-(r.top+r.height/2)}px) scale(${Math.max(.05,d.width/r.width)},${Math.max(.05,d.height/r.height)})`}
-function zoomIn(w,id){if(RM||!w.animate)return;w.animate([{transform:toDock(w,id),opacity:.2,borderRadius:'30px'},{transform:'none',opacity:1}],{duration:320,easing:'cubic-bezier(.2,.9,.3,1.05)'})}
+function zoomIn(w,id){if(RM||!w.animate)return;w.animate([{transform:toDock(w,id),opacity:.2,borderRadius:'30px'},{transform:'none',opacity:1}],{duration:380*SLOW(),easing:'cubic-bezier(.2,.9,.3,1.05)'})}
 function genieOut(w,id,done){if(RM||!w.animate)return done();const r=w.getBoundingClientRect(),d=dockRect(id);w.style.transformOrigin=`${d.left+d.width/2-r.left}px ${r.height}px`;
  const dx=d.left+d.width/2-(r.left+r.width/2)*0,dy=d.top-r.bottom,sy=Math.max(.04,d.height/r.height),sx=Math.max(.04,d.width/r.width);
- const a=w.animate([{transform:'none',opacity:1,clipPath:'polygon(0 0,100% 0,100% 100%,0 100%)'},{offset:.45,transform:`scale(.9,.95) translateY(${dy*.15}px)`,opacity:1,clipPath:'polygon(0 0,100% 0,72% 100%,28% 100%)'},{transform:`translateY(${d.top+d.height/2-r.bottom}px) scale(${sx},${sy})`,opacity:.4,clipPath:'polygon(30% 0,70% 0,55% 100%,45% 100%)'}],{duration:520,easing:'cubic-bezier(.55,0,.6,1)'});
+ const a=w.animate([{transform:'none',opacity:1,clipPath:'polygon(0 0,100% 0,100% 100%,0 100%)'},{offset:.45,transform:`scale(.9,.95) translateY(${dy*.15}px)`,opacity:1,clipPath:'polygon(0 0,100% 0,72% 100%,28% 100%)'},{transform:`translateY(${d.top+d.height/2-r.bottom}px) scale(${sx},${sy})`,opacity:.4,clipPath:'polygon(30% 0,70% 0,55% 100%,45% 100%)'}],{duration:650*SLOW(),easing:'cubic-bezier(.55,0,.6,1)'});
  a.onfinish=()=>{w.style.transformOrigin='';done()}}
-function shrink(w,done){if(RM||!w.animate)return done();const a=w.animate([{transform:'none',opacity:1},{transform:'scale(.82)',opacity:0}],{duration:180,easing:'ease-in'});a.onfinish=done}
+function shrink(w,done){if(RM||!w.animate)return done();const a=w.animate([{transform:'none',opacity:1},{transform:'scale(.82)',opacity:0}],{duration:220*SLOW(),easing:'ease-in'});a.onfinish=done}
 const _open=open;open=function(id){const ex=wins[id],wasHidden=ex&&ex.style.display=='none';_open(id);const w=wins[id];if(!w)return;
  if(!ex){w.dataset.space=SPACE;SND.open();zoomIn(w,id);
   const r=w.querySelector('.l-r'),y=w.querySelector('.l-y'),rc=r.onclick,yc=y.onclick;
@@ -285,7 +286,7 @@ function open(id){const a=app(id);closeLP();if(a.url){location.href=a.url;return
  const W=innerWidth,H=innerHeight,w=document.createElement('div');w.className='win';w.dataset.app=id;
  const ww=a.w||Math.min(640,W*.6),hh=a.h||Math.min(440,H*.55);offs=(offs+30)%150;
  Object.assign(w.style,{left:(W-ww)/2-60+offs+'px',top:MB()+40+offs+'px',width:ww+'px',height:hh+'px'});
- w.innerHTML=`<div class="tb"><div class="lights"><span class="l-r"></span><span class="l-y"></span><span class="l-g"></span></div><div class="title">${a.name}</div></div><div class="content" style="${a.pad===0?'padding:0':''}">${a.html()}</div><div class="rz"></div>`;
+ w.innerHTML=`<div class="tb"><div class="lights"><span class="l-r" role="button" aria-label="Close"></span><span class="l-y" role="button" aria-label="Minimize"></span><span class="l-g" role="button" aria-label="Zoom and tile"></span></div><div class="title">${a.name}</div></div><div class="content" style="${a.pad===0?'padding:0':''}">${a.html()}</div><div class="rz"></div>`;
  $('#desktop').appendChild(w);wins[id]=w;a.init&&a.init(w);focus(w);updDock();
  w.addEventListener('pointerdown',()=>focus(w));
  w.querySelector('.l-r').onclick=e=>{e.stopPropagation();w.remove();delete wins[id];updDock();$('#appname').textContent='Finder'};
@@ -323,7 +324,7 @@ function closeLP(){const l=$('#launchpad');l.classList.remove('vis');setTimeout(
 $('#launchpad').onclick=e=>{if(e.target.id=='launchpad'||e.target.id=='lpgrid')closeLP()};
 $('#lpsearch').oninput=e=>renderLP(e.target.value);$('#lpbtn').onclick=toggleLP;
 // menus
-const MENUS={apple:[['About MacPad',()=>alertWin('MacPad 1.1','Build 8 (genie). Mac-style desktop for iPad.')],'-',['Lock Screen  ⌃⌘Q',()=>lock()],['Mission Control',()=>missionControl()],['Spotlight  ⌘K',()=>spotlight()],'-',['Next Desktop  ⌃→',()=>goSpace(1)],['Previous Desktop  ⌃←',()=>goSpace(-1)],'-',['Change Wallpaper…',()=>open('settings')],['Launchpad',openLP]],
+const MENUS={apple:[['About MacPad',()=>alertWin('MacPad 1.1','Build 9 (genie, ignores Reduce Motion). Mac-style desktop for iPad.')],'-',['Lock Screen  ⌃⌘Q',()=>lock()],['Mission Control',()=>missionControl()],['Spotlight  ⌘K',()=>spotlight()],'-',['Next Desktop  ⌃→',()=>goSpace(1)],['Previous Desktop  ⌃←',()=>goSpace(-1)],'-',['Change Wallpaper…',()=>open('settings')],['Launchpad',openLP]],
  file:[['New Note',()=>open('notes')],['Close Window',()=>{const w=[...document.querySelectorAll('.win')].sort((a,b)=>b.style.zIndex-a.style.zIndex)[0];w&&w.querySelector('.l-r').click()}]],
  window:[['Tile Left',()=>tileTop('L')],['Tile Right',()=>tileTop('R')],['Fill',()=>tileTop('F')],['Center',()=>tileTop('C')],'-',['Minimize All',()=>document.querySelectorAll('.win').forEach(w=>w.style.display='none')]],
  help:[['Drag title bar to move. Drag to screen edge to tile.',()=>{}],['Tap green button for tiling.',()=>{}]]};
