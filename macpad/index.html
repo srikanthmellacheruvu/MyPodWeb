@@ -86,7 +86,7 @@ textarea.note{width:100%;height:100%;border:0;background:#fffbe0;padding:10px;fo
 </div>
 <div id="desktop"></div>
 <div id="tileprev"></div>
-<div id="build" style="position:fixed;right:10px;bottom:calc(6px + env(safe-area-inset-bottom));font-size:11px;opacity:.75;text-shadow:0 1px 2px #000;z-index:41;pointer-events:none">MacPad build 10</div>
+<div id="build" style="position:fixed;right:10px;bottom:calc(6px + env(safe-area-inset-bottom));font-size:11px;opacity:.75;text-shadow:0 1px 2px #000;z-index:41;pointer-events:none">MacPad build 11</div>
 <div id="dock"></div>
 <div id="launchpad"><input id="lpsearch" placeholder="Search"><div id="lpgrid"></div></div>
 <script>
@@ -215,16 +215,22 @@ function goSpace(d){SPACE=(SPACE+d+NSP)%NSP;applySpace()}
 let RM=localStorage.getItem('mp_motion')=='off';const SLOW=()=>localStorage.getItem('mp_slow')=='1'?3:1;
 function dockRect(id){const i=document.querySelector(`#dock .icon[data-app="${id}"]`)||document.querySelector('#dock');return i.getBoundingClientRect()}
 function toDock(w,id){const r=w.getBoundingClientRect(),d=dockRect(id);return `translate(${d.left+d.width/2-(r.left+r.width/2)}px,${d.top+d.height/2-(r.top+r.height/2)}px) scale(${Math.max(.05,d.width/r.width)},${Math.max(.05,d.height/r.height)})`}
-function zoomIn(w,id){if(RM||!w.animate)return;w.animate([{transform:toDock(w,id),opacity:.2,borderRadius:'30px'},{transform:'none',opacity:1}],{duration:380*SLOW(),easing:'cubic-bezier(.2,.9,.3,1.05)'})}
-function genieOut(w,id,done){if(RM||!w.animate)return done();const r=w.getBoundingClientRect(),d=dockRect(id);w.style.transformOrigin=`${d.left+d.width/2-r.left}px ${r.height}px`;
- const dx=d.left+d.width/2-(r.left+r.width/2)*0,dy=d.top-r.bottom,sy=Math.max(.04,d.height/r.height),sx=Math.max(.04,d.width/r.width);
- const a=w.animate([{transform:'none',opacity:1,clipPath:'polygon(0 0,100% 0,100% 100%,0 100%)'},{offset:.45,transform:`scale(.9,.95) translateY(${dy*.15}px)`,opacity:1,clipPath:'polygon(0 0,100% 0,72% 100%,28% 100%)'},{transform:`translateY(${d.top+d.height/2-r.bottom}px) scale(${sx},${sy})`,opacity:.4,clipPath:'polygon(30% 0,70% 0,55% 100%,45% 100%)'}],{duration:650*SLOW(),easing:'cubic-bezier(.55,0,.6,1)'});
- a.onfinish=()=>{w.style.transformOrigin='';done()}}
-function shrink(w,done){if(RM||!w.animate)return done();const a=w.animate([{transform:'none',opacity:1},{transform:'scale(.82)',opacity:0}],{duration:220*SLOW(),easing:'ease-in'});a.onfinish=done}
+// Genie with plain CSS transitions (no Web Animations API), works in iPad Safari standalone
+const GD=()=>(localStorage.getItem('mp_slow')=='1'?1500:550);
+function gset(w,on){const T=GD();w.style.webkitTransition=w.style.transition=on?`transform ${T}ms cubic-bezier(.55,0,.4,1),opacity ${T}ms ease,clip-path ${T}ms ease,-webkit-clip-path ${T}ms ease`:'none'}
+function gshape(w,id){const r=w.getBoundingClientRect(),d=dockRect(id);const ox=d.left+d.width/2-r.left,oy=r.height;w.style.transformOrigin=`${ox}px ${oy}px`;
+ const ty=d.top+d.height/2-r.bottom,sx=Math.max(.04,d.width/r.width),sy=Math.max(.04,d.height/r.height);
+ const px=ox/r.width*100;return{t:`translateY(${ty}px) scale(${sx},${sy})`,c:`polygon(${px-8}% 0%,${px+8}% 0%,${px+2}% 100%,${px-2}% 100%)`}}
+const FULL='polygon(0% 0%,100% 0%,100% 100%,0% 100%)';
+function gapply(w,t,c,o){w.style.webkitTransform=w.style.transform=t;w.style.webkitClipPath=w.style.clipPath=c;w.style.opacity=o}
+function zoomIn(w,id){if(RM)return;try{const g=gshape(w,id);gset(w,false);gapply(w,g.t,g.c,'.3');void w.offsetWidth;
+ requestAnimationFrame(()=>{gset(w,true);gapply(w,'none',FULL,'1');setTimeout(()=>{gset(w,false);gapply(w,'','','');w.style.transformOrigin=''},GD()+50)})}catch(e){gapply(w,'','','')}}
+function genieOut(w,id,done){if(RM)return done();try{const g=gshape(w,id);gset(w,false);gapply(w,'none',FULL,'1');void w.offsetWidth;
+ requestAnimationFrame(()=>{gset(w,true);gapply(w,g.t,g.c,'.2')});setTimeout(()=>{gset(w,false);gapply(w,'','','');w.style.transformOrigin='';done()},GD()+30)}catch(e){done()}}
 const _open=open;open=function(id){const ex=wins[id],wasHidden=ex&&ex.style.display=='none';_open(id);const w=wins[id];if(!w)return;
  if(!ex){w.dataset.space=SPACE;SND.open();zoomIn(w,id);
   const r=w.querySelector('.l-r'),y=w.querySelector('.l-y'),rc=r.onclick,yc=y.onclick;
-  r.onclick=e=>{e.stopPropagation();if(w._busy)return;w._busy=1;SND.close();shrink(w,()=>rc(e))};
+  r.onclick=e=>{e.stopPropagation();if(w._busy)return;w._busy=1;SND.close();genieOut(w,id,()=>rc(e))};
   y.onclick=e=>{e.stopPropagation();if(w._busy)return;w._busy=1;snd(500,.15,'triangle',.05);genieOut(w,id,()=>{w._busy=0;yc(e)})}}
  else if(wasHidden){SND.open();zoomIn(w,id)}
  if(+w.dataset.space!=SPACE){SPACE=+w.dataset.space;applySpace()}};
@@ -325,7 +331,7 @@ function closeLP(){const l=$('#launchpad');l.classList.remove('vis');setTimeout(
 $('#launchpad').onclick=e=>{if(e.target.id=='launchpad'||e.target.id=='lpgrid')closeLP()};
 $('#lpsearch').oninput=e=>renderLP(e.target.value);$('#lpbtn').onclick=toggleLP;
 // menus
-const MENUS={apple:[['About MacPad',()=>alertWin('MacPad 1.1','Build 10. Mac-style desktop for iPad.')],'-',['Lock Screen  ⌃⌘Q',()=>lock()],['Mission Control',()=>missionControl()],['Spotlight  ⌘K',()=>spotlight()],'-',['Next Desktop  ⌃→',()=>goSpace(1)],['Previous Desktop  ⌃←',()=>goSpace(-1)],'-',['Change Wallpaper…',()=>open('settings')],['Launchpad',openLP]],
+const MENUS={apple:[['About MacPad',()=>alertWin('MacPad 1.1','Build 11. Mac-style desktop for iPad.')],'-',['Lock Screen  ⌃⌘Q',()=>lock()],['Mission Control',()=>missionControl()],['Spotlight  ⌘K',()=>spotlight()],'-',['Next Desktop  ⌃→',()=>goSpace(1)],['Previous Desktop  ⌃←',()=>goSpace(-1)],'-',['Change Wallpaper…',()=>open('settings')],['Launchpad',openLP]],
  file:[['New Note',()=>open('notes')],['Close Window',()=>{const w=[...document.querySelectorAll('.win')].sort((a,b)=>b.style.zIndex-a.style.zIndex)[0];w&&w.querySelector('.l-r').click()}]],
  window:[['Tile Left',()=>tileTop('L')],['Tile Right',()=>tileTop('R')],['Fill',()=>tileTop('F')],['Center',()=>tileTop('C')],'-',['Minimize All',()=>document.querySelectorAll('.win').forEach(w=>w.style.display='none')]],
  help:[['Drag title bar to move. Drag to screen edge to tile.',()=>{}],['Tap green button for tiling.',()=>{}]]};
