@@ -104,6 +104,7 @@ const WALLS=['linear-gradient(135deg,#0b1d51 0%,#5b2a86 40%,#e0457b 70%,#f7a35c 
 const $=s=>document.querySelector(s);const MB=()=>30+(parseFloat(getComputedStyle($('#menubar')).paddingTop)||0);
 function setWall(i){document.body.style.background=WALLS[i];localStorage.setItem('mp_wall',i)}
 setWall(+localStorage.getItem('mp_wall')||0);
+const app=id=>APPS.find(a=>a.id==id);
 // ===== PHASE 2 =====
 const FS={load(){try{return JSON.parse(localStorage.getItem('mp_fs'))}catch{return null}},save(){localStorage.setItem('mp_fs',JSON.stringify(this.d))}};
 FS.d=FS.load()||{'/':{dir:1},'/Documents':{dir:1},'/Desktop':{dir:1},'/Downloads':{dir:1},'/Documents/Welcome.txt':{t:'Welcome to MacPad Phase 3!\nFiles live on this iPad.'}};FS.save();
@@ -253,7 +254,6 @@ document.addEventListener('click',e=>{if(e.target.closest('button,.icon,.dropdow
 // clock
 function tick(){$('#clock').textContent=new Date().toLocaleString(undefined,{weekday:'short',month:'short',day:'numeric',hour:'numeric',minute:'2-digit'})}tick();setInterval(tick,10000);
 // dock
-const app=id=>APPS.find(a=>a.id==id);
 function iconEl(a){const d=document.createElement('div');d.className='icon';d.style.background=a.bg;d.textContent=a.ic;return d}
 DOCK.forEach((id,i)=>{let e;if(id=='launchpad'){e=iconEl({bg:'linear-gradient(#ddd,#999)',ic:'🚀'});e.onclick=toggleLP}else{e=iconEl(app(id));e.dataset.app=id;e.onclick=()=>open(id)}e.title=id;$('#dock').appendChild(e)});
 // desktop icons
