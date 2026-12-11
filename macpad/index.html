@@ -31,7 +31,7 @@ body{background:linear-gradient(135deg,#0b1d51 0%,#5b2a86 40%,#e0457b 70%,#f7a35
 #dock .icon:active{transform:scale(.88)}
 #dock .icon.running::after{content:"";position:absolute;bottom:-6px;width:4px;height:4px;border-radius:50%;background:#fff}
 #dock .sep{width:1px;background:rgba(255,255,255,.3);margin:4px 2px}
-.win{position:absolute;background:rgba(246,246,248,.96);color:#222;border-radius:11px;box-shadow:0 20px 50px rgba(0,0,0,.45);border:1px solid rgba(0,0,0,.2);display:flex;flex-direction:column;overflow:hidden;min-width:280px;min-height:180px;animation:pop .2s ease-out}
+.win{position:absolute;background:rgba(246,246,248,.96);color:#222;border-radius:11px;box-shadow:0 20px 50px rgba(0,0,0,.45);border:1px solid rgba(0,0,0,.2);display:flex;flex-direction:column;overflow:hidden;min-width:280px;min-height:180px;will-change:transform}
 .win.anim{transition:left .25s,top .25s,width .25s,height .25s}
 @keyframes pop{from{transform:scale(.85);opacity:0}to{transform:none;opacity:1}}
 .win.inactive .tb{opacity:.7}
@@ -49,6 +49,8 @@ body{background:linear-gradient(135deg,#0b1d51 0%,#5b2a86 40%,#e0457b 70%,#f7a35
 #launchpad{position:fixed;inset:0;z-index:55;background:rgba(20,20,40,.55);backdrop-filter:blur(40px);-webkit-backdrop-filter:blur(40px);display:none;flex-direction:column;align-items:center;padding-top:calc(60px + env(safe-area-inset-top));opacity:0;transition:opacity .2s}
 #launchpad.show{display:flex}
 #launchpad.vis{opacity:1}
+#lpgrid{transition:transform .25s ease-out;transform:scale(1.12)}#launchpad.vis #lpgrid{transform:none}
+@media (prefers-reduced-motion:reduce){#lpgrid{transition:none}}
 #lpsearch{width:260px;padding:7px 12px;border-radius:8px;border:1px solid rgba(255,255,255,.3);background:rgba(255,255,255,.15);color:#fff;font-size:14px;outline:none;-webkit-user-select:text;user-select:text}
 #lpsearch::placeholder{color:rgba(255,255,255,.6)}
 #lpgrid{display:grid;grid-template-columns:repeat(6,110px);gap:30px 20px;margin-top:50px}
@@ -207,7 +209,20 @@ let SPACE=0;const NSP=3;
 function applySpace(){Object.values(wins).forEach(w=>{const s=+(w.dataset.space||0);w.style.visibility=s==SPACE?'':'hidden'});document.getElementById('spind').textContent='Desktop '+(SPACE+1);snd(880,.05)}
 function goSpace(d){SPACE=(SPACE+d+NSP)%NSP;applySpace()}
 // patch open/close for sounds + space tagging
-const _open=open;open=function(id){const had=!!wins[id];_open(id);const w=wins[id];if(w&&!had){w.dataset.space=SPACE;SND.open();w.querySelector('.l-r').addEventListener('click',SND.close)}if(w&&+w.dataset.space!=SPACE){SPACE=+w.dataset.space;applySpace()}};
+// Motion: open zooms out of its Dock icon, close shrinks away, minimize genies into the Dock, restore comes back out
+const RM=matchMedia('(prefers-reduced-motion: reduce)').matches;
+function dockRect(id){const i=document.querySelector(`#dock .icon[data-app="${id}"]`)||document.querySelector('#dock');return i.getBoundingClientRect()}
+function toDock(w,id){const r=w.getBoundingClientRect(),d=dockRect(id);return `translate(${d.left+d.width/2-(r.left+r.width/2)}px,${d.top+d.height/2-(r.top+r.height/2)}px) scale(${Math.max(.05,d.width/r.width)},${Math.max(.05,d.height/r.height)})`}
+function zoomIn(w,id){if(RM)return;w.animate([{transform:toDock(w,id),opacity:.2,borderRadius:'30px'},{transform:'none',opacity:1}],{duration:320,easing:'cubic-bezier(.2,.9,.3,1.05)'})}
+function genieOut(w,id,done){if(RM)return done();const a=w.animate([{transform:'none',opacity:1},{transform:toDock(w,id)+' skewX(4deg)',opacity:.3,borderRadius:'30px'}],{duration:380,easing:'cubic-bezier(.5,0,.75,0)'});a.onfinish=done}
+function shrink(w,done){if(RM)return done();const a=w.animate([{transform:'none',opacity:1},{transform:'scale(.82)',opacity:0}],{duration:180,easing:'ease-in'});a.onfinish=done}
+const _open=open;open=function(id){const ex=wins[id],wasHidden=ex&&ex.style.display=='none';_open(id);const w=wins[id];if(!w)return;
+ if(!ex){w.dataset.space=SPACE;SND.open();zoomIn(w,id);
+  const r=w.querySelector('.l-r'),y=w.querySelector('.l-y'),rc=r.onclick,yc=y.onclick;
+  r.onclick=e=>{e.stopPropagation();if(w._busy)return;w._busy=1;SND.close();shrink(w,()=>rc(e))};
+  y.onclick=e=>{e.stopPropagation();if(w._busy)return;w._busy=1;snd(500,.15,'triangle',.05);genieOut(w,id,()=>{w._busy=0;yc(e)})}}
+ else if(wasHidden){SND.open();zoomIn(w,id)}
+ if(+w.dataset.space!=SPACE){SPACE=+w.dataset.space;applySpace()}};
 // Mission Control
 function missionControl(){closeLP();let mc=document.getElementById('mc');if(mc){mc.remove();return}mc=document.createElement('div');mc.id='mc';
  mc.style.cssText='position:fixed;inset:0;z-index:58;background:rgba(10,10,30,.6);backdrop-filter:blur(20px);-webkit-backdrop-filter:blur(20px);padding:calc(50px + env(safe-area-inset-top)) 30px 30px;overflow:auto';
