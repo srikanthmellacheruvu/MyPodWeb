@@ -86,7 +86,7 @@ textarea.note{width:100%;height:100%;border:0;background:#fffbe0;padding:10px;fo
 </div>
 <div id="desktop"></div>
 <div id="tileprev"></div>
-<div id="build" style="position:fixed;right:10px;bottom:calc(6px + env(safe-area-inset-bottom));font-size:11px;opacity:.75;text-shadow:0 1px 2px #000;z-index:41;pointer-events:none">MacPad build 13</div>
+<div id="build" style="position:fixed;right:10px;bottom:calc(6px + env(safe-area-inset-bottom));font-size:11px;opacity:.75;text-shadow:0 1px 2px #000;z-index:41;pointer-events:none">MacPad build 14</div>
 <div id="dock"></div>
 <div id="launchpad"><input id="lpsearch" placeholder="Search"><div id="lpgrid"></div></div>
 <script>
@@ -203,7 +203,7 @@ DOCK.splice(DOCK.indexOf('settings'),0,'markup','memos','activity');
 
 // ===== PHASE 4 =====
 // Sounds
-let AC;const snd=(f=660,d=.08,type='sine',v=.08)=>{if(localStorage.getItem('mp_mute')=='1')return;try{AC=AC||new (window.AudioContext||window.webkitAudioContext)();const o=AC.createOscillator(),g=AC.createGain();o.type=type;o.frequency.value=f;g.gain.setValueAtTime(v,AC.currentTime);g.gain.exponentialRampToValueAtTime(.0001,AC.currentTime+d);o.connect(g).connect(AC.destination);o.start();o.stop(AC.currentTime+d)}catch{}};
+let AC;const snd=(f=660,d=.08,type='sine',v=.08)=>{if(localStorage.getItem('mp_mute')=='1')return;v*=(+(localStorage.getItem('mp_vol')??80))/100;try{AC=AC||new (window.AudioContext||window.webkitAudioContext)();const o=AC.createOscillator(),g=AC.createGain();o.type=type;o.frequency.value=f;g.gain.setValueAtTime(v,AC.currentTime);g.gain.exponentialRampToValueAtTime(.0001,AC.currentTime+d);o.connect(g).connect(AC.destination);o.start();o.stop(AC.currentTime+d)}catch{}};
 const SND={open:()=>{snd(520,.08);setTimeout(()=>snd(780,.1),60)},close:()=>snd(330,.12,'triangle'),click:()=>snd(1200,.03,'square',.03),lock:()=>{snd(400,.15,'triangle');setTimeout(()=>snd(260,.2,'triangle'),90)}};
 // Spaces
 let SPACE=0;const NSP=3;
@@ -215,7 +215,7 @@ function goSpace(d){SPACE=(SPACE+d+NSP)%NSP;applySpace()}
 let RM=localStorage.getItem('mp_motion')=='off';const SLOW=()=>localStorage.getItem('mp_slow')=='1'?3:1;
 function dockRect(id){const i=document.querySelector(`#dock .icon[data-app="${id}"]`)||document.querySelector('#dock');return i.getBoundingClientRect()}
 function toDock(w,id){const r=w.getBoundingClientRect(),d=dockRect(id);return `translate(${d.left+d.width/2-(r.left+r.width/2)}px,${d.top+d.height/2-(r.top+r.height/2)}px) scale(${Math.max(.05,d.width/r.width)},${Math.max(.05,d.height/r.height)})`}
-// ===== Genie (build 13): the window is sliced into horizontal strips; each strip is squeezed and moved
+// ===== Genie (build 14): the window is sliced into horizontal strips; each strip is squeezed and moved
 // along a curved funnel into the Dock icon. Bottom pinches first, then the body is sucked down. Open = reverse.
 const GD=()=>(localStorage.getItem('mp_slow')=='1'?2000:560);const NS=48;
 const ease=x=>x<.5?2*x*x:1-(-2*x+2)**2/2,easeIn=x=>x*x*x*(x*(6*x-15)+10);
@@ -290,7 +290,7 @@ const _open=open;open=function(id){const ex=wins[id],wasHidden=ex&&ex.style.disp
   r.onclick=e=>{e.stopPropagation();if(w._busy)return;w._busy=1;SND.close();genieOut(w,id,()=>rc(e))};
   y.onclick=e=>{e.stopPropagation();if(w._busy)return;w._busy=1;snd(500,.15,'triangle',.05);genieOut(w,id,()=>{w._busy=0;yc(e)})}}
  else if(wasHidden){SND.open();zoomIn(w,id)}
- if(+w.dataset.space!=SPACE){SPACE=+w.dataset.space;applySpace()}};
+ if(+w.dataset.space!=SPACE){SPACE=+w.dataset.space;applySpace()}if(document.body.classList.contains('sm'))setTimeout(renderStage,0)};
 // Mission Control
 function missionControl(){closeLP();let mc=document.getElementById('mc');if(mc){mc.remove();return}mc=document.createElement('div');mc.id='mc';
  mc.style.cssText='position:fixed;inset:0;z-index:58;background:rgba(10,10,30,.6);backdrop-filter:blur(20px);-webkit-backdrop-filter:blur(20px);padding:calc(50px + env(safe-area-inset-top)) 30px 30px;overflow:auto';
@@ -361,7 +361,7 @@ function open(id){const a=app(id);closeLP();if(a.url){location.href=a.url;return
  drag(w);resize(w)}
 function closeMenus(){document.querySelectorAll('.tilemenu,.dropdown').forEach(m=>m.remove());document.querySelectorAll('#menubar .m.open').forEach(m=>m.classList.remove('open'))}
 function showTile(w){closeMenus();const m=document.createElement('div');m.className='tilemenu';
- [['◧ Tile Left','L'],['◨ Tile Right','R'],['⬒ Top Half','T'],['⬓ Bottom Half','B'],['⊞ Fill Screen','F'],['▣ Center','C'],['⤢ Full Screen (browser)','FS']].forEach(([t,k])=>{const d=document.createElement('div');d.textContent=t;d.onclick=e=>{e.stopPropagation();m.remove();tile(w,k)};m.appendChild(d)});
+ [['◧ Tile Left','L'],['◨ Tile Right','R'],['◰ Top Left','TL'],['◳ Top Right','TR'],['◱ Bottom Left','BL'],['◲ Bottom Right','BR'],['⬒ Top Half','T'],['⬓ Bottom Half','B'],['⊞ Fill Screen','F'],['▣ Center','C'],['⤢ Full Screen (browser)','FS']].forEach(([t,k])=>{const d=document.createElement('div');d.textContent=t;d.onclick=e=>{e.stopPropagation();m.remove();tile(w,k)};m.appendChild(d)});
  w.appendChild(m);setTimeout(()=>document.addEventListener('pointerdown',function f(e){if(!m.contains(e.target)){m.remove();document.removeEventListener('pointerdown',f)}}),0)}
 function rect(k){const t=MB(),W=innerWidth,H=innerHeight-t-90,g=6;
  return {L:[g,t+g,W/2-g*1.5,H-g],R:[W/2+g/2,t+g,W/2-g*1.5,H-g],T:[g,t+g,W-2*g,H/2-g],B:[g,t+H/2+g/2,W-2*g,H/2-g],F:[g,t+g,W-2*g,H-g],C:[W*.2,t+H*.12,W*.6,H*.7]}[k]}
@@ -370,7 +370,7 @@ function tile(w,k){if(k=='FS'){(document.documentElement.requestFullscreen||docu
 function drag(w){const tb=w.querySelector('.tb');tb.addEventListener('pointerdown',e=>{if(e.target.closest('.lights'))return;e.preventDefault();tb.setPointerCapture(e.pointerId);
  const sx=e.clientX,sy=e.clientY,ox=w.offsetLeft,oy=w.offsetTop;let zone=null;const pv=$('#tileprev');
  const mv=e=>{let x=ox+e.clientX-sx,y=Math.max(MB(),oy+e.clientY-sy);w.style.left=x+'px';w.style.top=y+'px';
-  zone=e.clientX<12?'L':e.clientX>innerWidth-12?'R':e.clientY<MB()+6?'F':null;
+  zone=window.__zone?window.__zone(e.clientX,e.clientY):null;
   if(zone){const r=rect(zone);Object.assign(pv.style,{display:'block',left:r[0]+'px',top:r[1]+'px',width:r[2]+'px',height:r[3]+'px'})}else pv.style.display='none'};
  const up=()=>{tb.removeEventListener('pointermove',mv);tb.removeEventListener('pointerup',up);tb.removeEventListener('pointercancel',up);pv.style.display='none';if(zone)tile(w,zone)};
  tb.addEventListener('pointermove',mv);tb.addEventListener('pointerup',up);tb.addEventListener('pointercancel',up)});
@@ -388,7 +388,7 @@ function closeLP(){const l=$('#launchpad');l.classList.remove('vis');setTimeout(
 $('#launchpad').onclick=e=>{if(e.target.id=='launchpad'||e.target.id=='lpgrid')closeLP()};
 $('#lpsearch').oninput=e=>renderLP(e.target.value);$('#lpbtn').onclick=toggleLP;
 // menus
-const MENUS={apple:[['About MacPad',()=>alertWin('MacPad 1.1','Build 13. Mac-style desktop for iPad.')],'-',['Lock Screen  ⌃⌘Q',()=>lock()],['Mission Control',()=>missionControl()],['Spotlight  ⌘K',()=>spotlight()],'-',['Next Desktop  ⌃→',()=>goSpace(1)],['Previous Desktop  ⌃←',()=>goSpace(-1)],'-',['Change Wallpaper…',()=>open('settings')],['Launchpad',openLP]],
+const MENUS={apple:[['About MacPad',()=>alertWin('MacPad 1.1','Build 14. Mac-style desktop for iPad.')],'-',['Lock Screen  ⌃⌘Q',()=>lock()],['Mission Control',()=>missionControl()],['Spotlight  ⌘K',()=>spotlight()],'-',['Next Desktop  ⌃→',()=>goSpace(1)],['Previous Desktop  ⌃←',()=>goSpace(-1)],'-',['Change Wallpaper…',()=>open('settings')],['Launchpad',openLP]],
  file:[['New Note',()=>open('notes')],['Close Window',()=>{const w=[...document.querySelectorAll('.win')].sort((a,b)=>b.style.zIndex-a.style.zIndex)[0];w&&w.querySelector('.l-r').click()}]],
  window:[['Tile Left',()=>tileTop('L')],['Tile Right',()=>tileTop('R')],['Fill',()=>tileTop('F')],['Center',()=>tileTop('C')],'-',['Minimize All',()=>document.querySelectorAll('.win').forEach(w=>w.style.display='none')]],
  help:[['Drag title bar to move. Drag to screen edge to tile.',()=>{}],['Tap green button for tiling.',()=>{}]]};
@@ -407,6 +407,104 @@ widgets();applySpace();
 $('#mcbtn').onclick=missionControl;$('#spbtn').onclick=spotlight;$('#spind').onclick=()=>goSpace(1);
 const sb=$('#sndbtn');const ss=()=>sb.textContent=localStorage.getItem('mp_mute')=='1'?'🔇':'🔊';ss();sb.onclick=()=>{localStorage.setItem('mp_mute',localStorage.getItem('mp_mute')=='1'?'0':'1');ss()};
 if('serviceWorker' in navigator&&location.protocol=='https:'&&!location.hostname.endsWith('claude.ai')){navigator.serviceWorker.register('sw.js',{updateViaCache:'none'}).then(r=>{r.update();document.addEventListener('visibilitychange',()=>document.visibilityState=='visible'&&r.update())}).catch(()=>{});let rl=0;navigator.serviceWorker.addEventListener('controllerchange',()=>{if(!rl&&navigator.serviceWorker.controller){rl=1;location.reload()}})}
+// ===== BUILD 14: Tahoe features =====
+// Liquid Glass + dark mode styles
+document.head.insertAdjacentHTML('beforeend',`<style>
+#menubar{background:linear-gradient(180deg,rgba(255,255,255,.28),rgba(255,255,255,.12));backdrop-filter:blur(24px) saturate(180%);-webkit-backdrop-filter:blur(24px) saturate(180%);box-shadow:inset 0 -1px 0 rgba(255,255,255,.25)}
+#dock{background:linear-gradient(180deg,rgba(255,255,255,.35),rgba(255,255,255,.12));backdrop-filter:blur(26px) saturate(190%);-webkit-backdrop-filter:blur(26px) saturate(190%);border:1px solid rgba(255,255,255,.45);box-shadow:inset 0 1px 1px rgba(255,255,255,.7),inset 0 -1px 2px rgba(0,0,0,.15),0 10px 30px rgba(0,0,0,.3);border-radius:26px}
+.win{background:rgba(250,250,252,.78);backdrop-filter:blur(30px) saturate(170%);-webkit-backdrop-filter:blur(30px) saturate(170%);border:1px solid rgba(255,255,255,.55);box-shadow:inset 0 1px 0 rgba(255,255,255,.8),0 24px 60px rgba(0,0,0,.4);border-radius:16px}
+.tb{background:linear-gradient(180deg,rgba(255,255,255,.6),rgba(255,255,255,.25));border-bottom:1px solid rgba(0,0,0,.08)}
+.glass{background:linear-gradient(160deg,rgba(255,255,255,.42),rgba(255,255,255,.16));backdrop-filter:blur(30px) saturate(180%);-webkit-backdrop-filter:blur(30px) saturate(180%);border:1px solid rgba(255,255,255,.5);box-shadow:inset 0 1px 1px rgba(255,255,255,.7),0 18px 50px rgba(0,0,0,.35);border-radius:22px;color:#fff;text-shadow:0 1px 2px rgba(0,0,0,.35)}
+.cc-t{display:flex;align-items:center;gap:8px;padding:10px;border-radius:16px;background:rgba(255,255,255,.18);min-height:52px}
+.cc-t.on{background:rgba(10,132,255,.85)}
+.cc-r input{width:100%;accent-color:#fff}
+body.dark .win{background:rgba(32,32,36,.78);color:#eee;border-color:rgba(255,255,255,.14)}
+body.dark .tb{background:linear-gradient(180deg,rgba(70,70,76,.7),rgba(40,40,44,.5));border-bottom-color:rgba(255,255,255,.08)}
+body.dark .tb .title{color:#ddd}
+body.dark .content input,body.dark .content textarea:not(.note),body.dark .content select{background:#2c2c30;color:#eee;border-color:#555}
+body.dark textarea.note{background:#26262a!important;color:#eee}
+body.dark .fside,body.dark [style*="#e8e8ec"],body.dark [style*="#f4f1e6"]{background:rgba(255,255,255,.06)!important}
+body.dark #dim{background:#000}
+#dim{position:fixed;inset:0;pointer-events:none;background:#000;opacity:0;z-index:98}
+.sm-hide{display:none!important}
+#stage{position:fixed;left:8px;top:calc(50px + env(safe-area-inset-top));bottom:100px;width:130px;display:none;flex-direction:column;gap:12px;z-index:38;overflow:auto}
+body.sm #stage{display:flex}body.sm #widgets{display:none!important}
+.st-card{padding:10px;text-align:center;border-radius:14px}
+.ql{position:fixed;inset:0;z-index:70;background:rgba(0,0,0,.35);display:flex;align-items:center;justify-content:center}
+.banner{position:fixed;right:12px;top:calc(40px + env(safe-area-inset-top));width:330px;padding:12px 14px;z-index:80;transition:transform .35s cubic-bezier(.2,.9,.3,1.2),opacity .35s}
+</style>`);
+document.body.insertAdjacentHTML('beforeend','<div id="dim"></div><div id="stage"></div>');
+// Auto dark mode by time of day (Settings/Control Center can force light or dark)
+function applyTheme(){const m=localStorage.getItem('mp_theme')||'auto',h=new Date().getHours();document.body.classList.toggle('dark',m=='dark'||(m=='auto'&&(h<7||h>=19)))}
+applyTheme();setInterval(applyTheme,60000);
+// Notifications + Notification Center
+const NH={get(){try{return JSON.parse(localStorage.getItem('mp_notif'))||[]}catch{return[]}},set(a){localStorage.setItem('mp_notif',JSON.stringify(a.slice(-50)))}};
+function notify(title,body,icon='🔔'){const a=NH.get();a.push({t:title,b:body,i:icon,d:Date.now()});NH.set(a);if(localStorage.getItem('mp_focus')=='1')return;
+ const n=document.createElement('div');n.className='banner glass';n.style.transform='translateX(380px)';n.innerHTML=`<div style="display:flex;gap:10px;align-items:center"><div style="font-size:28px">${icon}</div><div><b>${esc(title)}</b><div style="font-size:12px;opacity:.9">${esc(body)}</div></div></div>`;
+ document.body.appendChild(n);requestAnimationFrame(()=>n.style.transform='none');snd(990,.12);n.onclick=()=>{n.remove();toggleNC()};setTimeout(()=>{n.style.transform='translateX(380px)';n.style.opacity=0;setTimeout(()=>n.remove(),400)},4500)}
+function panel(id,html,side){closeMenus();let p=document.getElementById(id);if(p){p.remove();return null}['cc','nc'].forEach(x=>document.getElementById(x)?.remove());
+ p=document.createElement('div');p.id=id;p.className='glass';p.style.cssText=`position:fixed;${side}:10px;top:calc(36px + env(safe-area-inset-top));width:340px;max-height:80vh;overflow:auto;padding:14px;z-index:85`;p.innerHTML=html;document.body.appendChild(p);
+ setTimeout(()=>document.addEventListener('pointerdown',function f(e){if(!p.contains(e.target)&&!e.target.closest('#ccbtn,#clock')){p.remove();document.removeEventListener('pointerdown',f)}}),0);return p}
+function toggleNC(){const a=NH.get().slice().reverse(),ev=EV.get().filter(e=>e.d>=ymd(new Date())).slice(0,3);
+ const p=panel('nc',`<div style="display:flex;justify-content:space-between;align-items:center"><b style="font-size:16px">Notifications</b><a class="ncclr" style="font-size:12px;opacity:.8">Clear all</a></div>
+ <div class="ncl">${a.map(n=>`<div class="cc-t" style="margin-top:8px;align-items:flex-start"><div style="font-size:24px">${n.i}</div><div style="flex:1"><b>${esc(n.t)}</b> <span style="float:right;font-size:11px;opacity:.75">${new Date(n.d).toLocaleTimeString([], {hour:'numeric',minute:'2-digit'})}</span><div style="font-size:12px">${esc(n.b)}</div></div></div>`).join('')||'<p style="opacity:.8;margin-top:8px">No notifications</p>'}</div>
+ <b style="display:block;margin-top:16px">Up next</b>${ev.map(e=>`<div class="cc-t" style="margin-top:6px">📅 ${esc(e.d.slice(5))} · ${esc(e.t)}</div>`).join('')||'<div class="cc-t" style="margin-top:6px">No upcoming events</div>'}`,'right');
+ if(p)p.querySelector('.ncclr').onclick=()=>{NH.set([]);p.querySelector('.ncl').innerHTML='<p style="opacity:.8;margin-top:8px">No notifications</p>'}}
+// Control Center
+function toggleCC(){const on=k=>localStorage.getItem(k)=='1';
+ const p=panel('cc',`<div style="display:grid;grid-template-columns:1fr 1fr;gap:10px">
+  <div class="cc-t ${on('mp_wifi')||localStorage.getItem('mp_wifi')==null?'on':''}" data-k="mp_wifi">📶<div><b>Wi-Fi</b><div style="font-size:11px">${navigator.onLine?'Online':'Offline'}</div></div></div>
+  <div class="cc-t ${on('mp_bt')?'on':''}" data-k="mp_bt">🔵<div><b>Bluetooth</b></div></div>
+  <div class="cc-t ${on('mp_focus')?'on':''}" data-k="mp_focus">🌙<div><b>Focus</b><div style="font-size:11px">Silences banners</div></div></div>
+  <div class="cc-t ${on('mp_sm')?'on':''}" data-k="mp_sm">🗂<div><b>Stage Manager</b></div></div>
+  <div class="cc-t" data-theme-btn>🌓<div><b>Appearance</b><div style="font-size:11px" class="thv">${localStorage.getItem('mp_theme')||'auto'}</div></div></div>
+  <div class="cc-t" data-ss>🖼<div><b>Wallpaper</b></div></div></div>
+  <div class="cc-r" style="margin-top:12px"><b>Display</b><input type="range" class="br" min="30" max="100" value="${localStorage.getItem('mp_bright')||100}"></div>
+  <div class="cc-r" style="margin-top:10px"><b>Sound</b><input type="range" class="vo" min="0" max="100" value="${localStorage.getItem('mp_vol')||80}"></div>
+  <p style="font-size:11px;opacity:.8;margin-top:10px">Wi-Fi, Bluetooth and brightness only affect MacPad. A web app can't change iPad settings.</p>`,'right');
+ if(!p)return;p.querySelectorAll('[data-k]').forEach(t=>t.onclick=()=>{const k=t.dataset.k,v=t.classList.toggle('on');localStorage.setItem(k,v?'1':'0');if(k=='mp_sm')stageManager(v);if(k=='mp_focus')notify('Focus',v?'Focus is on. Banners are silenced.':'Focus is off.','🌙')});
+ p.querySelector('[data-theme-btn]').onclick=()=>{const o=['auto','light','dark'],c=localStorage.getItem('mp_theme')||'auto',n=o[(o.indexOf(c)+1)%3];localStorage.setItem('mp_theme',n);p.querySelector('.thv').textContent=n;applyTheme()};
+ p.querySelector('[data-ss]').onclick=()=>{p.remove();open('settings')};
+ p.querySelector('.br').oninput=e=>{localStorage.setItem('mp_bright',e.target.value);setBright()};p.querySelector('.vo').oninput=e=>localStorage.setItem('mp_vol',e.target.value)}
+function setBright(){$('#dim').style.opacity=(100-(+localStorage.getItem('mp_bright')||100))/100*.75}setBright();
+// volume affects synth
+// Stage Manager
+function stageManager(on){document.body.classList.toggle('sm',on);renderStage()}
+function renderStage(){const st=$('#stage');const on=document.body.classList.contains('sm');const top=topWin();
+ Object.values(wins).forEach(w=>w.classList.toggle('sm-hide',on&&w!==top));if(!on){st.innerHTML='';return}
+ st.innerHTML=Object.values(wins).filter(w=>w!==top&&+w.dataset.space==SPACE).map(w=>`<div class="st-card glass" data-a="${w.dataset.app}"><div style="font-size:38px">${app(w.dataset.app).ic}</div><div style="font-size:12px">${esc(app(w.dataset.app).name)}</div></div>`).join('');
+ st.querySelectorAll('[data-a]').forEach(c=>c.onclick=()=>{const w=wins[c.dataset.a];w.classList.remove('sm-hide');w.style.display='flex';focus(w);renderStage()})}
+const _focus=focus;focus=function(w){_focus(w);if(document.body.classList.contains('sm'))setTimeout(renderStage,0)};
+// Quarter tiling: extend rect() and the drag snap zones
+const _rect=rect;rect=function(k){const t=MB(),W=innerWidth,H=innerHeight-t-90,g=6,q={TL:[g,t+g,W/2-g*1.5,H/2-g],TR:[W/2+g/2,t+g,W/2-g*1.5,H/2-g],BL:[g,t+H/2+g/2,W/2-g*1.5,H/2-g],BR:[W/2+g/2,t+H/2+g/2,W/2-g*1.5,H/2-g]};return q[k]||_rect(k)};
+window.__zone=(x,y)=>{const e=24,W=innerWidth,Hh=innerHeight,t=MB();if(x<e&&y<t+60)return'TL';if(x>W-e&&y<t+60)return'TR';if(x<e&&y>Hh-140)return'BL';if(x>W-e&&y>Hh-140)return'BR';if(x<e)return'L';if(x>W-e)return'R';if(y<t+6)return'F';return null};
+// Hot Corners (trackpad/mouse dwell; also tappable bottom corners on touch)
+const HC={TL:missionControl,TR:toggleNC,BL:openLP,BR:()=>Object.values(wins).forEach(w=>w.style.display='none')};
+let hcT=null,hcK=null;document.addEventListener('pointermove',e=>{if(e.pointerType=='touch'||e.buttons)return;const W=innerWidth,H=innerHeight,k=e.clientX<3&&e.clientY<3?'TL':e.clientX>W-4&&e.clientY<3?'TR':e.clientX<3&&e.clientY>H-4?'BL':e.clientX>W-4&&e.clientY>H-4?'BR':null;
+ if(k!==hcK){clearTimeout(hcT);hcK=k;if(k)hcT=setTimeout(()=>HC[k](),250)}});
+['BL','BR'].forEach(k=>{const z=document.createElement('div');z.style.cssText=`position:fixed;${k=='BL'?'left':'right'}:0;bottom:0;width:22px;height:22px;z-index:45`;z.onclick=()=>HC[k]();document.body.appendChild(z)});
+// Quick Look
+function quickLook(p){const f=FS.d[p];if(!f||f.dir)return;const q=document.createElement('div');q.className='ql';
+ q.innerHTML=`<div class="glass" style="width:min(720px,88vw);height:min(560px,75vh);display:flex;flex-direction:column;color:#111;text-shadow:none;background:rgba(255,255,255,.85)"><div style="display:flex;align-items:center;padding:10px 14px;border-bottom:1px solid rgba(0,0,0,.1)"><b style="flex:1">${esc(nm(p))}</b><button class="btn qo">Open with TextEdit</button> <button class="btn qx" style="margin-left:6px;background:#888">Close</button></div><pre style="flex:1;overflow:auto;padding:16px;white-space:pre-wrap;font:14px/1.5 -apple-system,sans-serif;-webkit-user-select:text;user-select:text">${esc(f.t||'(empty file)')}</pre></div>`;
+ document.body.appendChild(q);const c=q.firstChild;if(c.animate)c.animate([{transform:'scale(.6)',opacity:0},{transform:'none',opacity:1}],{duration:220,easing:'cubic-bezier(.2,.9,.3,1.1)'});
+ const close=()=>q.remove();q.onclick=e=>{if(e.target==q)close()};q.querySelector('.qx').onclick=close;q.querySelector('.qo').onclick=()=>{close();openFile(p)};
+ const k=e=>{if(e.key==' '||e.key=='Escape'){e.preventDefault();close();document.removeEventListener('keydown',k,true)}};setTimeout(()=>document.addEventListener('keydown',k,true),0)}
+window.__ql=quickLook;
+// Finder: tap selects, double tap opens, long press or Space = Quick Look
+const _fi=app('finder').init;repl('finder',{init:w=>{_fi(w);const g=w.querySelector('.fgrid'),orig=g.onclick;let sel=null,lt=0,lp;const bar=w.querySelector('.fbar');
+ bar.insertAdjacentHTML('beforeend','<button class="btn" data-ql>👁 Quick Look</button>');bar.querySelector('[data-ql]').onclick=e=>{e.stopPropagation();sel&&quickLook(sel)};
+ g.onclick=e=>{const c=e.target.closest('[data-p]');if(!c||e.target.hasAttribute('data-del')||FS.d[c.dataset.p]?.dir)return orig(e);const p=c.dataset.p;
+  if(sel===p&&Date.now()-lt<500){openFile(p);return}sel=p;lt=Date.now();g.querySelectorAll('[data-p]').forEach(x=>x.style.background=x===c?'rgba(10,132,255,.25)':'')};
+ g.addEventListener('pointerdown',e=>{const c=e.target.closest('[data-p]');if(!c||FS.d[c.dataset.p]?.dir)return;lp=setTimeout(()=>{sel=c.dataset.p;quickLook(sel)},550)});['pointerup','pointercancel','pointerleave'].forEach(t=>g.addEventListener(t,()=>clearTimeout(lp)));
+ w.tabIndex=0;w.addEventListener('keydown',e=>{if(e.key==' '&&sel&&!/INPUT|TEXTAREA/.test(e.target.tagName)){e.preventDefault();quickLook(sel)}})}});
+// menubar buttons
+$('#clock').style.cursor='pointer';$('#clock').onclick=toggleNC;
+$('#spbtn').insertAdjacentHTML('afterend','<div class="m" id="ccbtn" title="Control Center">⊜</div>');$('#ccbtn').onclick=toggleCC;
+MENUS.window.push('-',['Stage Manager',()=>{const v=!document.body.classList.contains('sm');localStorage.setItem('mp_sm',v?'1':'0');stageManager(v)}],['Tile Top Left',()=>tileTop('TL')],['Tile Top Right',()=>tileTop('TR')],['Tile Bottom Left',()=>tileTop('BL')],['Tile Bottom Right',()=>tileTop('BR')]);
+
+if(localStorage.getItem('mp_sm')=='1')stageManager(true);
+setTimeout(()=>{notify('MacPad build 14','Liquid Glass, Control Center, Notification Center, Stage Manager, Quick Look, Hot Corners and auto dark mode are here.','✨');const t=EV.get().filter(e=>e.d==ymd(new Date()));if(t.length)notify('Today',t.map(e=>e.t).join(', '),'📅')},1200);
+
 if(localStorage.getItem('mp_dock'))setDock(localStorage.getItem('mp_dock'));
 open('finder');
 </script>
